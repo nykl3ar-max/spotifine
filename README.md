@@ -89,6 +89,8 @@ Every word in the lyrics is clickable, including romanised and translated lines.
 
 Language detection uses Google Translate's public endpoint. Definitions come from English Wiktionary (example sentences keep their original text and translation); the free Dictionary API adds phonetics and a fallback for English and a few other languages. When the selected lyrics language is not English, definitions and example translations are translated into that language. Results are cached in memory for the session. Click the close button on the card to hide it; underlines stay until the lyrics redraw.
 
+German, English, Polish and Finnish are the four main languages: they sit in a separate **Main languages** group at the top of the language picker, and word detection, definitions and translations cover all four.
+
 ## Using the panel
 
 | Control | What it does |

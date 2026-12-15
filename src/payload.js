@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '3.18.2';
+  const VERSION = '3.18.4';
   const UPDATE_COMMAND = 'irm https://raw.githubusercontent.com/nykl3ar-max/spotifine/main/install.ps1 | iex';
   const LATEST_VERSION_URL = 'https://raw.githubusercontent.com/nykl3ar-max/spotifine/main/version.txt';
   const FACT_ORDER = ['Birth name', 'Born', 'Died', 'Birthplace', 'Origin', 'Country', 'Type', 'Active', 'Genres', 'Profession', 'Instruments', 'Members', 'Label'];
@@ -74,6 +74,10 @@
   const writeSetting = (key, value) => {
     try { localStorage.setItem(key, JSON.stringify(value)); } catch (error) { }
   };
+
+  const PRIORITY_LANGUAGES = [
+    ['de', 'German'], ['en', 'English'], ['pl', 'Polish'], ['fi', 'Finnish']
+  ];
 
   const LANGUAGES = [
     ['en', 'English'], ['de', 'German'], ['fr', 'French'], ['es', 'Spanish'],
@@ -1008,16 +1012,26 @@
     if (!refs.lang) { return; }
     refs.lang.textContent = '';
     const seen = new Set();
-    for (const entry of list) {
-      const code = Array.isArray(entry) ? entry[0] : entry.code;
-      const label = Array.isArray(entry) ? entry[1] : entry.name;
-      if (!code || seen.has(code)) { continue; }
+    const addOption = (parent, code, label) => {
+      if (!code || seen.has(code)) { return; }
       seen.add(code);
       const option = document.createElement('option');
       option.value = code;
       option.textContent = label;
-      refs.lang.appendChild(option);
+      parent.appendChild(option);
+    };
+    const priority = document.createElement('optgroup');
+    priority.label = 'Main languages';
+    for (const [code, label] of PRIORITY_LANGUAGES) { addOption(priority, code, label); }
+    refs.lang.appendChild(priority);
+    const rest = document.createElement('optgroup');
+    rest.label = 'All languages';
+    for (const entry of list) {
+      const code = Array.isArray(entry) ? entry[0] : entry.code;
+      const label = Array.isArray(entry) ? entry[1] : entry.name;
+      addOption(rest, code, label);
     }
+    if (rest.children.length) { refs.lang.appendChild(rest); }
     if (seen.has(state.lang)) { refs.lang.value = state.lang; }
   }
 
