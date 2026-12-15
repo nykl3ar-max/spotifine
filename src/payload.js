@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '3.18.4';
+  const VERSION = '3.19.0';
   const UPDATE_COMMAND = 'irm https://raw.githubusercontent.com/nykl3ar-max/spotifine/main/install.ps1 | iex';
   const LATEST_VERSION_URL = 'https://raw.githubusercontent.com/nykl3ar-max/spotifine/main/version.txt';
   const FACT_ORDER = ['Birth name', 'Born', 'Died', 'Birthplace', 'Origin', 'Country', 'Type', 'Active', 'Genres', 'Profession', 'Instruments', 'Members', 'Label'];
@@ -1762,6 +1762,35 @@
     }
   }
 
+  async function fetchPolishExamples(word) {
+    try {
+      const url = 'https://pl.wiktionary.org/w/api.php?action=parse&page=' + encodeURIComponent(word) + '&prop=text&format=json&origin=*';
+      const data = await fetchJson(url, 1);
+      const html = data && data.parse && data.parse.text ? data.parse.text['*'] : '';
+      if (!html) { return []; }
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const examples = [];
+      const seen = new Set();
+      doc.querySelectorAll('.fld-przyklady').forEach((marker) => {
+        if (examples.length >= 3) { return; }
+        const dt = marker.closest('dt') || marker.parentElement;
+        let node = dt ? dt.nextElementSibling : null;
+        while (node && node.tagName === 'DD' && examples.length < 3) {
+          let text = plainText(node.textContent || '');
+          text = text.replace(/^\(\d+(?:\.\d+)?\)\s*/, '').replace(/\s+/g, ' ').trim();
+          if (text.length >= 6 && text.length <= 220 && !seen.has(text)) {
+            seen.add(text);
+            examples.push(text);
+          }
+          node = node.nextElementSibling;
+        }
+      });
+      return examples;
+    } catch (error) {
+      return [];
+    }
+  }
+
   function renderWordCard(word, result) {
     if (!refs.wordCard || !refs.wordBody) { return; }
     refs.wordCard.hidden = false;
@@ -1899,17 +1928,35 @@
       const dictionary = await fetchDictionary(word, base);
       if (request !== state.wordRequest) { return; }
       const entries = wiki.entries.length ? wiki.entries : (dictionary ? dictionary.entries : []);
+      let polishExamples = [];
+      if (base === 'pl' && (!entries.length || !entries.some((entry) => entry.examples && entry.examples.length))) {
+        polishExamples = await fetchPolishExamples(word);
+        if (request !== state.wordRequest) { return; }
+        if (polishExamples.length) {
+          const mapped = polishExamples.map((text) => ({ text, translation: '' }));
+          if (entries.length) {
+            entries[0].examples = mapped;
+          } else {
+            entries.push({ pos: 'Usage', definition: 'Example sentences', examples: mapped });
+          }
+        }
+      }
       const targetBase = mapLangCode(target);
       if (targetBase !== 'en' && entries.length) {
         await localizeEntries(entries, wiki.entries.length && wiki.lang ? wiki.lang : base, targetBase);
         if (request !== state.wordRequest) { return; }
       }
+      const sources = [];
+      if (wiki.entries.length) { sources.push('Wiktionary'); }
+      if (polishExamples.length) { sources.push('Polish Wiktionary'); }
+      if (dictionary && dictionary.entries.length) { sources.push('Free Dictionary API'); }
+      if (!sources.length) { sources.push('Google Translate'); }
       const result = {
         lang: wiki.entries.length && wiki.lang ? wiki.lang : base,
         translation: detection.translation || '',
         phonetic: dictionary && dictionary.phonetic ? dictionary.phonetic : '',
         entries,
-        source: wiki.entries.length && dictionary && dictionary.entries.length ? 'Wiktionary, Free Dictionary API' : (wiki.entries.length ? 'Wiktionary' : (dictionary && dictionary.entries.length ? 'Free Dictionary API' : 'Google Translate'))
+        source: sources.join(', ')
       };
       wordCache.set(cacheKey, result);
       trimCache(wordCache, 60);

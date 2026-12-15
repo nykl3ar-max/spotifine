@@ -87,7 +87,7 @@ Every word in the lyrics is clickable, including romanised and translated lines.
 - up to three definitions with part of speech and example sentences, including translations where available;
 - a source note.
 
-Language detection uses Google Translate's public endpoint. Definitions come from English Wiktionary (example sentences keep their original text and translation); the free Dictionary API adds phonetics and a fallback for English and a few other languages. When the selected lyrics language is not English, definitions and example translations are translated into that language. Results are cached in memory for the session. Click the close button on the card to hide it; underlines stay until the lyrics redraw.
+Language detection uses Google Translate's public endpoint. Definitions come from English Wiktionary (example sentences keep their original text and translation); the free Dictionary API adds phonetics and a fallback for English and a few other languages. When the selected lyrics language is not English, definitions and example translations are translated into that language. For Polish words, example sentences are also pulled from Polish Wiktionary when English Wiktionary has none, so the card keeps showing examples. Results are cached in memory for the session. Click the close button on the card to hide it; underlines stay until the lyrics redraw.
 
 German, English, Polish and Finnish are the four main languages: they sit in a separate **Main languages** group at the top of the language picker, and word detection, definitions and translations cover all four.
 
@@ -199,6 +199,7 @@ Data sources:
 | [Wikidata](https://www.wikidata.org) | Birth details, country, genres, profession, label, official links |
 | Google Translate public endpoint | Lyric translation, word language detection and word translation |
 | [Wiktionary](https://en.wiktionary.org) | Word definitions, examples and example translations |
+| [Polish Wiktionary](https://pl.wiktionary.org) | Example sentences for Polish words |
 | [Free Dictionary API](https://dictionaryapi.dev) | Phonetics and fallback definitions |
 
 ---
