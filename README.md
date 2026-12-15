@@ -21,6 +21,7 @@ After it finishes, Spotify opens with the mod active. Press **Ctrl+Shift+U** or 
 | **Synced lyrics** | Time-aligned lyrics from LRCLIB, active line highlighted, auto-scroll, click-free reading |
 | **Automatic translation** | Translates the playing lyrics into 249 languages, original and translation side by side, per-line cache |
 | **Pronunciation** | Romanised pronunciation for non-Latin lyrics (romaji, romaja, pinyin and more), shown under each line |
+| **Word explanations** | Click any word in the lyrics to underline it and open a definition card with detected language, translation, definitions and example sentences |
 | **Artist panel** | Verified biography, a scrollable photo gallery (arrows, counter and thumbnails), birth details, country, genres, profession, label and verified links with platform icons |
 | **Themes** | Fourteen themes plus a live custom palette (base, surface, text and accent), with Solid, Glass and OLED surface modes applied across the client: layout wrappers, cards, track rows, top bar, player, menus, dialogs, tooltips, popovers, scrollbars, selection, progress bar and play buttons |
 | **Layout presets** | Standard, Wide, Focus and Cinema reshape Spotify's own grid: hide the Now Playing sidebar, both sidebars, or both sidebars and the top bar, while keeping the player |
@@ -76,11 +77,23 @@ Translation follows the Lingo-lyrics approach: every line is translated in place
 
 > **Credit:** the translation and pronunciation behaviour is modelled on [Lingo-lyrics](https://github.com/TheoreticallyBryChen/Lingo-lyrics) by TheoreticallyBryChen. Lingo is a proprietary, closed-source project with no public API, so none of its code, assets or branding is used or redistributed here; this is an independent implementation against the public Google Translate endpoint.
 
+## Word explanations
+
+Every word in the lyrics is clickable, including romanised and translated lines. Clicking a word marks it with an accent underline and opens a compact card above the lyrics:
+
+- the word and its detected language;
+- translation into the selected lyrics language when it differs from the word;
+- phonetic spelling when available;
+- up to three definitions with part of speech and example sentences, including translations where available;
+- a source note.
+
+Language detection uses Google Translate's public endpoint. Definitions come from English Wiktionary (example sentences keep their original text and translation); the free Dictionary API adds phonetics and a fallback for English and a few other languages. When the selected lyrics language is not English, definitions and example translations are translated into that language. Results are cached in memory for the session. Click the close button on the card to hide it; underlines stay until the lyrics redraw.
+
 ## Using the panel
 
 | Control | What it does |
 | --- | --- |
-| **Lyrics** tab | Synced lyrics for the current track, with language and display-mode selectors (`Both languages`, `Translated only`, `Original only`), font size buttons and a pronunciation toggle in Style |
+| **Lyrics** tab | Synced lyrics for the current track, with language and display-mode selectors (`Both languages`, `Translated only`, `Original only`), font size buttons and a pronunciation toggle in Style. Clicking any word in the original, romanised or translated lines underlines it and explains it in the word card |
 | **Artist** tab | Spotify-style header with gallery, name, artist badge and country/active/genres line; biography, every detail row shown (Unknown when missing) and verified links with logos. Identity is resolved through MusicBrainz first and cross-checked against Wikidata, so same-name politicians and other unrelated entries are rejected |
 | **Style** tab | Grouped Spotify layout, Fine-tuning, Appearance, Lyrics, Behavior, Advanced and About sections. Layout presets, corner radius, interface font, compact cards, scrollbar and animation switches, theme picker, accent and custom palette, Solid/Glass/OLED, panel width/side, right-sidebar avoidance, glass opacity/blur, text size, auto-scroll, pronunciation, compact panel, reduced motion, gallery toggle, update interval, manual update check, diagnostics, and custom CSS/HTML |
 | **Panel layout** | Width from 360–620 px (slider or drag the panel edge), docked left or right, plus adjustable glass opacity and blur with a one-click layout reset. On the right it automatically stops left of Spotify's Now Playing sidebar instead of covering it; the avoidance, compact panel, reduced motion and artist gallery toggles live in the Behavior group. Spotify layout presets sit at the top of Style |
@@ -182,7 +195,9 @@ Data sources:
 | [Wikipedia](https://www.wikipedia.org) | Biography, portrait, article links |
 | [Wikimedia Commons](https://commons.wikimedia.org) | Additional artist photos for the gallery |
 | [Wikidata](https://www.wikidata.org) | Birth details, country, genres, profession, label, official links |
-| Google Translate public endpoint | Lyric translation |
+| Google Translate public endpoint | Lyric translation, word language detection and word translation |
+| [Wiktionary](https://en.wiktionary.org) | Word definitions, examples and example translations |
+| [Free Dictionary API](https://dictionaryapi.dev) | Phonetics and fallback definitions |
 
 ---
 
@@ -199,7 +214,7 @@ Data sources:
 - **Artist identity.** MusicBrainz (a music-only database) is queried first for an exact name match. The matching MusicBrainz ID is then used to find the Wikidata item, and Wikipedia is only read from that item's own article link. Candidates whose Wikidata item is not musical, or whose MusicBrainz disambiguation describes a political office, are discarded; a political lookalike with the same name therefore shows Unknown instead of the wrong person.
 - **Artist sources.** Besides Wikipedia and Wikidata, profiles pull documented facts and links from MusicBrainz relations plus Discogs, AllMusic, Genius, SoundCloud, Bandcamp, Apple Music, Deezer, Tidal and Pandora identifiers where available.
 - **Overlay safety.** Theme backgrounds are limited to real surfaces (menus, cards, player, layout wrapper). Dialog roots and dynamic overlay layers stay transparent, and theme changes recolor those surfaces directly without forcing a client-wide resize or re-layout.
-- **Nothing is uploaded** except the queries needed for lyrics, translation and artist data. No analytics, no telemetry.
+- **Nothing is uploaded** except the queries needed for lyrics, translation, word explanations and artist data. No analytics, no telemetry.
 - **Resilience.** Requests time out after 12 seconds and retry once on network or server errors; stale artist responses are discarded, and lyric/artist caches are capped so long sessions stay stable.
 - **Updates.** The panel reads `version.txt` from the repository at startup, every 15 minutes by default, on reconnect and when the panel becomes visible again. The interval is configurable in Style → About and updates, along with a manual **Check now** button. When a newer version exists, a badge appears in the header and the update command can be copied with one click; a failed check never interrupts playback.
 - **Diagnostics.** Uncaught errors and rejected promises are kept in a small bounded list. Style → About and updates can copy a diagnostics report (version, theme, layout, update state and the last errors) for support.

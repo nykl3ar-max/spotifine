@@ -398,6 +398,141 @@ html[data-sum-theme] [data-testid="play-button"] svg {
   line-height: 1.45;
 }
 
+.sum-word {
+  cursor: pointer;
+  border-radius: 3px;
+  transition: background-color 0.1s ease, color 0.1s ease;
+}
+
+.sum-word:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text-base, #fff);
+}
+
+.sum-word.is-marked {
+  color: var(--essential-bright-accent, #1ed760);
+  background: color-mix(in srgb, var(--essential-bright-accent, #1ed760) 14%, transparent);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.sum-word-card {
+  flex: 0 0 auto;
+  max-height: 44%;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.sum-word-card[hidden] {
+  display: none;
+}
+
+.sum-word-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sum-word-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+#sum-word-title {
+  color: var(--text-base, #fff);
+  font-size: 15px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.sum-word-badge {
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--essential-bright-accent, #1ed760) 16%, transparent);
+  color: var(--essential-bright-accent, #1ed760);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.sum-word-badge[hidden] {
+  display: none;
+}
+
+.sum-word-body {
+  margin-top: 4px;
+  color: var(--text-base, #fff);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.sum-word-meta {
+  margin-top: 3px;
+  color: var(--text-subdued, #b3b3b3);
+  font-size: 12px;
+}
+
+.sum-word-trans {
+  color: var(--text-base, #fff);
+}
+
+.sum-word-entry {
+  margin-top: 8px;
+}
+
+.sum-word-pos {
+  color: var(--text-subdued, #b3b3b3);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sum-word-defs {
+  margin: 3px 0 0;
+  padding-left: 18px;
+  color: var(--text-base, #fff);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.sum-word-defs li {
+  margin-bottom: 5px;
+}
+
+.sum-word-example {
+  margin-top: 3px;
+  padding-left: 8px;
+  border-left: 2px solid rgba(255, 255, 255, 0.18);
+  color: var(--text-subdued, #b3b3b3);
+  font-size: 11px;
+  font-style: italic;
+  line-height: 1.4;
+}
+
+.sum-word-example-trans {
+  margin-top: 1px;
+  color: var(--text-subdued, #b3b3b3);
+  font-style: normal;
+}
+
+.sum-word-source {
+  margin-top: 8px;
+  color: var(--text-subdued, #b3b3b3);
+  font-size: 10px;
+}
+
 .sum-lyrics.mode-translated .sum-line-text {
   display: none;
 }

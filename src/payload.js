@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const VERSION = '3.17.0';
+  const VERSION = '3.18.2';
   const UPDATE_COMMAND = 'irm https://raw.githubusercontent.com/nykl3ar-max/spotifine/main/install.ps1 | iex';
   const LATEST_VERSION_URL = 'https://raw.githubusercontent.com/nykl3ar-max/spotifine/main/version.txt';
   const FACT_ORDER = ['Birth name', 'Born', 'Died', 'Birthplace', 'Origin', 'Country', 'Type', 'Active', 'Genres', 'Profession', 'Instruments', 'Members', 'Label'];
@@ -195,11 +195,13 @@
     artistStatus: '',
     artistFor: '',
     artistRequest: 0,
+    wordRequest: 0,
     requestId: 0
   };
 
   const lyricCache = new Map();
   const artistCache = new Map();
+  const wordCache = new Map();
 
   function resetInjectedSheets() {
     const registry = window.__SUM_SHEETS__;
@@ -291,6 +293,13 @@
             </select>
             <button type="button" id="sum-font-down" class="sum-icon" title="Smaller lyrics">A&#8722;</button>
             <button type="button" id="sum-font-up" class="sum-icon" title="Larger lyrics">A+</button>
+          </div>
+          <div id="sum-word-card" class="sum-word-card" hidden>
+            <div class="sum-word-head">
+              <div class="sum-word-heading"><strong id="sum-word-title"></strong><span id="sum-word-lang" class="sum-word-badge" hidden></span></div>
+              <button type="button" id="sum-word-close" class="sum-icon" aria-label="Close word explanation">&#10005;</button>
+            </div>
+            <div id="sum-word-body" class="sum-word-body"></div>
           </div>
           <div class="sum-status" id="sum-lyrics-status">Waiting for playback&#8230;</div>
           <div class="sum-lyrics" id="sum-lyrics"></div>
@@ -520,6 +529,11 @@
       fontDown: root.querySelector('#sum-font-down'),
       status: root.querySelector('#sum-lyrics-status'),
       lyrics: root.querySelector('#sum-lyrics'),
+      wordCard: root.querySelector('#sum-word-card'),
+      wordTitle: root.querySelector('#sum-word-title'),
+      wordLang: root.querySelector('#sum-word-lang'),
+      wordBody: root.querySelector('#sum-word-body'),
+      wordClose: root.querySelector('#sum-word-close'),
       artist: root.querySelector('#sum-artist'),
       theme: root.querySelector('#sum-theme'),
       surfaces: root.querySelector('#sum-surfaces'),
@@ -637,6 +651,18 @@
 
     refs.close.addEventListener('click', () => setOpen(false));
     refs.tabs.forEach((tab) => tab.addEventListener('click', () => setTab(tab.dataset.sumTab)));
+    if (refs.lyrics) {
+      refs.lyrics.addEventListener('click', (event) => {
+        const target = event.target && event.target.closest ? event.target.closest('.sum-word') : null;
+        if (!target || !refs.lyrics.contains(target)) { return; }
+        event.preventDefault();
+        target.classList.add('is-marked');
+        lookupWord(target.dataset.word || target.textContent || '');
+      });
+    }
+    if (refs.wordClose) {
+      refs.wordClose.addEventListener('click', () => { if (refs.wordCard) { refs.wordCard.hidden = true; } });
+    }
     refs.lang.addEventListener('change', () => {
       state.lang = refs.lang.value;
       writeSetting(LS.lang, state.lang);
@@ -1571,6 +1597,7 @@
       let status = state.lyricsStatus || 'Waiting for playback…';
       if (state.mode !== 'off' && state.translationState === 'working') { status += ' · translating…'; }
       if (state.mode !== 'off' && state.translationState === 'partial') { status += ' · some lines could not be translated'; }
+      if (state.lines.length) { status += ' · Click a word to explain it'; }
       refs.status.textContent = status;
     }
     refs.lyrics.textContent = '';
@@ -1583,20 +1610,20 @@
       row.dataset.index = String(index);
       const original = document.createElement('div');
       original.className = 'sum-line-text';
-      original.textContent = line.text;
+      appendWords(original, line.text);
       row.appendChild(original);
       const romanization = state.romanized[line.text];
       if (state.romanize && romanization && state.mode !== 'translated') {
         const roman = document.createElement('div');
         roman.className = 'sum-line-roman';
-        roman.textContent = romanization;
+        appendWords(roman, romanization);
         row.appendChild(roman);
       }
       const translation = state.translated[line.text];
       if (translation && state.mode !== 'off') {
         const translated = document.createElement('div');
         translated.className = 'sum-line-trans';
-        translated.textContent = translation;
+        appendWords(translated, translation);
         row.appendChild(translated);
       }
       fragment.appendChild(row);
@@ -1604,6 +1631,282 @@
     refs.lyrics.appendChild(fragment);
     updateActive(true);
   }
+
+  function appendWords(container, text) {
+    const value = String(text || '');
+    const pattern = /[\p{L}\p{M}\p{N}]+(?:['’\-][\p{L}\p{M}\p{N}]+)*/gu;
+    let last = 0;
+    let match;
+    while ((match = pattern.exec(value))) {
+      if (match.index > last) { container.appendChild(document.createTextNode(value.slice(last, match.index))); }
+      const word = document.createElement('span');
+      word.className = 'sum-word';
+      word.dataset.word = match[0];
+      word.textContent = match[0];
+      container.appendChild(word);
+      last = match.index + match[0].length;
+    }
+    if (last < value.length) { container.appendChild(document.createTextNode(value.slice(last))); }
+  }
+
+  function mapLangCode(code) {
+    const value = String(code || 'en').toLowerCase();
+    if (value === 'iw') { return 'he'; }
+    if (value === 'jw') { return 'jv'; }
+    return value.split('-')[0] || 'en';
+  }
+
+  function languageLabel(code) {
+    const base = mapLangCode(code);
+    try {
+      const names = new Intl.DisplayNames([state.lang || 'en'], { type: 'language' });
+      return names.of(base) || base;
+    } catch (error) {
+      return base;
+    }
+  }
+
+  function plainText(value) {
+    const holder = document.createElement('div');
+    holder.innerHTML = String(value || '');
+    holder.querySelectorAll('script,style').forEach((node) => node.remove());
+    return (holder.textContent || '').replace(/\s+/g, ' ').trim();
+  }
+
+  async function detectWordLanguage(word, target) {
+    const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=' + encodeURIComponent(target || 'en') +
+      '&dt=t&q=' + encodeURIComponent(word);
+    const data = await fetchJson(url);
+    const segments = data[0] || [];
+    const translation = segments.filter((part) => part && part[0]).map((part) => part[0]).join('');
+    return { code: String(data[2] || 'en').toLowerCase(), translation };
+  }
+
+  async function fetchWiktionary(word) {
+    try {
+      return await fetchJson('https://en.wiktionary.org/api/rest_v1/page/definition/' + encodeURIComponent(word), 1);
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function extractWikiEntries(data, wanted) {
+    if (!data || typeof data !== 'object') { return { lang: '', entries: [] }; }
+    let key = wanted && Array.isArray(data[wanted]) && data[wanted].length ? wanted : '';
+    if (!key) {
+      key = Object.keys(data).find((name) => name !== 'other' && Array.isArray(data[name]) && data[name].length) || '';
+    }
+    if (!key) { return { lang: '', entries: [] }; }
+    const entries = [];
+    for (const group of (data[key] || []).slice(0, 3)) {
+      for (const definition of (group.definitions || []).slice(0, 2)) {
+        const text = plainText(definition.definition);
+        if (!text) { continue; }
+        const examples = [];
+        const parsed = definition.parsedExamples || definition.examples || [];
+        for (const sample of parsed.slice(0, 2)) {
+          if (typeof sample === 'string') {
+            const exampleText = plainText(sample);
+            if (exampleText) { examples.push({ text: exampleText, translation: '' }); }
+          } else if (sample) {
+            const exampleText = plainText(sample.example);
+            if (exampleText) { examples.push({ text: exampleText, translation: plainText(sample.translation) }); }
+          }
+        }
+        entries.push({ pos: group.partOfSpeech || '', definition: text, examples });
+        if (entries.length >= 4) { break; }
+      }
+      if (entries.length >= 4) { break; }
+    }
+    return { lang: key, entries };
+  }
+
+  async function fetchDictionary(word, base) {
+    const supported = { en: 'en', de: 'de', fr: 'fr', es: 'es', it: 'it', pt: 'pt-BR', ru: 'ru', ja: 'ja', ko: 'ko', ar: 'ar', tr: 'tr', hi: 'hi' };
+    if (!supported[base]) { return null; }
+    try {
+      const data = await fetchJson('https://api.dictionaryapi.dev/api/v2/entries/' + supported[base] + '/' + encodeURIComponent(word), 1);
+      if (!Array.isArray(data) || !data[0]) { return null; }
+      const first = data[0];
+      const phonetic = first.phonetic || (first.phonetics || []).map((item) => item.text).find(Boolean) || '';
+      const entries = [];
+      for (const meaning of (first.meanings || []).slice(0, 3)) {
+        for (const definition of (meaning.definitions || []).slice(0, 2)) {
+          if (!definition.definition) { continue; }
+          entries.push({
+            pos: meaning.partOfSpeech || '',
+            definition: definition.definition,
+            examples: definition.example ? [{ text: definition.example, translation: '' }] : []
+          });
+          if (entries.length >= 4) { break; }
+        }
+        if (entries.length >= 4) { break; }
+      }
+      return { phonetic, entries };
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function renderWordCard(word, result) {
+    if (!refs.wordCard || !refs.wordBody) { return; }
+    refs.wordCard.hidden = false;
+    refs.wordTitle.textContent = word;
+    const langCode = result.lang || 'en';
+    if (refs.wordLang) {
+      refs.wordLang.hidden = false;
+      refs.wordLang.textContent = languageLabel(langCode);
+    }
+    refs.wordBody.textContent = '';
+
+    const target = state.lang || 'en';
+    if (result.translation && result.translation.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '') !== word.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '') && mapLangCode(langCode) !== mapLangCode(target)) {
+      const meta = document.createElement('div');
+      meta.className = 'sum-word-meta';
+      meta.textContent = languageLabel(target) + ': ';
+      const translated = document.createElement('strong');
+      translated.className = 'sum-word-trans';
+      translated.textContent = result.translation;
+      meta.appendChild(translated);
+      refs.wordBody.appendChild(meta);
+    }
+    if (result.phonetic) {
+      const meta = document.createElement('div');
+      meta.className = 'sum-word-meta';
+      meta.textContent = result.phonetic;
+      refs.wordBody.appendChild(meta);
+    }
+
+    if (result.entries && result.entries.length) {
+      const groups = new Map();
+      for (const entry of result.entries) {
+        const pos = entry.pos || 'Meaning';
+        if (!groups.has(pos)) { groups.set(pos, []); }
+        groups.get(pos).push(entry);
+      }
+      let shown = 0;
+      for (const [pos, entries] of groups) {
+        if (shown >= 3) { break; }
+        const block = document.createElement('div');
+        block.className = 'sum-word-entry';
+        const heading = document.createElement('div');
+        heading.className = 'sum-word-pos';
+        heading.textContent = pos;
+        block.appendChild(heading);
+        const list = document.createElement('ol');
+        list.className = 'sum-word-defs';
+        for (const entry of entries) {
+          if (shown >= 3) { break; }
+          const item = document.createElement('li');
+          const definition = document.createElement('span');
+          definition.textContent = entry.definition;
+          item.appendChild(definition);
+          for (const example of (entry.examples || []).slice(0, 2)) {
+            const quote = document.createElement('div');
+            quote.className = 'sum-word-example';
+            quote.textContent = '“' + example.text + '”';
+            if (example.translation) {
+              const translation = document.createElement('div');
+              translation.className = 'sum-word-example-trans';
+              translation.textContent = example.translation;
+              quote.appendChild(translation);
+            }
+            item.appendChild(quote);
+          }
+          list.appendChild(item);
+          shown += 1;
+        }
+        block.appendChild(list);
+        refs.wordBody.appendChild(block);
+      }
+    } else {
+      const note = document.createElement('div');
+      note.className = 'sum-word-meta';
+      note.textContent = result.translation ? 'No dictionary entry found; showing the translation.' : 'No definition found for this word.';
+      refs.wordBody.appendChild(note);
+    }
+
+    if (result.source) {
+      const source = document.createElement('div');
+      source.className = 'sum-word-source';
+      source.textContent = 'Source: ' + result.source;
+      refs.wordBody.appendChild(source);
+    }
+  }
+
+  async function localizeEntries(entries, sourceLang, targetBase) {
+    const jobs = [];
+    for (const entry of entries.slice(0, 3)) {
+      if (entry.definition) {
+        jobs.push(translateText(entry.definition, targetBase).then((result) => {
+          if (result && result.text) { entry.definition = result.text; }
+        }).catch(() => { }));
+      }
+      for (const example of (entry.examples || []).slice(0, 2)) {
+        if (!example) { continue; }
+        if (mapLangCode(sourceLang) === targetBase) {
+          example.translation = '';
+        } else if (example.translation) {
+          jobs.push(translateText(example.translation, targetBase).then((result) => {
+            if (result && result.text) { example.translation = result.text; }
+          }).catch(() => { }));
+        } else if (example.text) {
+          jobs.push(translateText(example.text, targetBase).then((result) => {
+            if (result && result.text) { example.translation = result.text; }
+          }).catch(() => { }));
+        }
+      }
+    }
+    await Promise.all(jobs);
+  }
+
+  async function lookupWord(rawWord) {
+    const word = String(rawWord || '').trim();
+    if (!word || !refs.wordCard) { return; }
+    const request = ++state.wordRequest;
+    const target = state.lang || 'en';
+    refs.wordCard.hidden = false;
+    refs.wordTitle.textContent = word;
+    if (refs.wordLang) { refs.wordLang.hidden = true; }
+    refs.wordBody.textContent = 'Detecting language and looking up definitions…';
+    const cacheKey = target + ':' + word.toLowerCase();
+    if (wordCache.has(cacheKey)) {
+      renderWordCard(word, wordCache.get(cacheKey));
+      return;
+    }
+    try {
+      const [detection, wikiData] = await Promise.all([
+        detectWordLanguage(word, target).catch(() => ({ code: '', translation: '' })),
+        fetchWiktionary(word)
+      ]);
+      if (request !== state.wordRequest) { return; }
+      const base = mapLangCode(detection.code || 'en');
+      const wiki = extractWikiEntries(wikiData, base);
+      const dictionary = await fetchDictionary(word, base);
+      if (request !== state.wordRequest) { return; }
+      const entries = wiki.entries.length ? wiki.entries : (dictionary ? dictionary.entries : []);
+      const targetBase = mapLangCode(target);
+      if (targetBase !== 'en' && entries.length) {
+        await localizeEntries(entries, wiki.entries.length && wiki.lang ? wiki.lang : base, targetBase);
+        if (request !== state.wordRequest) { return; }
+      }
+      const result = {
+        lang: wiki.entries.length && wiki.lang ? wiki.lang : base,
+        translation: detection.translation || '',
+        phonetic: dictionary && dictionary.phonetic ? dictionary.phonetic : '',
+        entries,
+        source: wiki.entries.length && dictionary && dictionary.entries.length ? 'Wiktionary, Free Dictionary API' : (wiki.entries.length ? 'Wiktionary' : (dictionary && dictionary.entries.length ? 'Free Dictionary API' : 'Google Translate'))
+      };
+      wordCache.set(cacheKey, result);
+      trimCache(wordCache, 60);
+      renderWordCard(word, result);
+    } catch (error) {
+      if (request !== state.wordRequest) { return; }
+      refs.wordBody.textContent = 'Could not look up this word right now.';
+    }
+  }
+
+  window.__SUM_WORD__ = lookupWord;
 
   function updateActive(force) {
     if (!refs.lyrics || !state.track) { return; }
